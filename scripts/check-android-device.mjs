@@ -73,17 +73,23 @@ function tap(xml, attr, value) {
   return true;
 }
 
+/** The DevTools socket of the app's current process only, so a socket left by an earlier process is never used. */
 async function connect() {
-  for (let i = 0; i < 30; i++) {
-    const sockets = adb('shell', 'cat', '/proc/net/unix').match(/@(webview_devtools_remote_\d+)/g) || [];
-    for (const socket of sockets) {
-      adb('forward', 'tcp:9333', 'localabstract:' + socket.slice(1));
+  for (let i = 0; i < 60; i++) {
+    let pid = '';
+    try {
+      pid = adb('shell', 'pidof', APP).trim().split(/\s+/)[0];
+    } catch {
+      // pidof exits with 1 while the process does not exist yet
+    }
+    if (pid) {
       try {
+        adb('forward', 'tcp:9333', 'localabstract:webview_devtools_remote_' + pid);
         const targets = await (await fetch('http://127.0.0.1:9333/json')).json();
         const page = targets.find((t) => t.type === 'page' && /^https?:\/\/localhost/.test(t.url));
         if (page) return page.webSocketDebuggerUrl;
       } catch {
-        // not ready yet
+        // the process or its WebView is not ready yet
       }
     }
     await sleep(1000);
@@ -146,7 +152,6 @@ async function restart() {
   if (ws) ws.close();
   adb('shell', 'am', 'force-stop', APP);
   adb('shell', 'am', 'start', '-n', `${APP}/.MainActivity`);
-  await sleep(4000);
   ws = new WebSocket(await connect());
   await new Promise((done) => (ws.onopen = done));
   ws.onmessage = (event) => {
@@ -156,6 +161,13 @@ async function restart() {
       pending.delete(message.id);
     }
   };
+  // Wait for the app's JavaScript, not a fixed time: a cold start can take several seconds.
+  for (let i = 0; i < 40; i++) {
+    if ((await evaluate("typeof Capacitor !== 'undefined' && Capacitor.isPluginAvailable('HtmlPrint')")) === true)
+      return;
+    await sleep(500);
+  }
+  throw new Error('the app did not load Capacitor and the HtmlPrint plugin');
 }
 
 await waitForBoot();
