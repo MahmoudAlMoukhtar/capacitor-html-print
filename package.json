@@ -49,7 +49,7 @@
     "build": "npm run clean && npm run embed && npm run docgen && tsc && rollup -c rollup.config.mjs",
     "embed": "node scripts/embed-pipeline.mjs",
     "check:embed": "node scripts/embed-pipeline.mjs --check",
-    "test": "node --test test/",
+    "test": "node --test test/*.test.mjs",
     "clean": "rimraf ./dist",
     "watch": "tsc --watch",
     "prepublishOnly": "npm run build"
