@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>capacitor-html-print example</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; font-size: 16px; line-height: 1.4; }
+      h1 { font-size: 20px; margin: 0 0 12px; }
+      button { display: block; width: 100%; margin: 6px 0; padding: 12px; font-size: 16px; }
+      pre { background: #f3f3f3; padding: 12px; white-space: pre-wrap; word-break: break-word; min-height: 80px; }
+    </style>
+  </head>
+  <body>
+    <h1>capacitor-html-print example</h1>
+    <button id="print-html">Print HTML</button>
+    <button id="print-letter">Print HTML on Letter</button>
+    <button id="print-page">Print a web page</button>
+    <button id="print-pdf">Print a PDF URL</button>
+    <button id="prepare">Prepare script</button>
+    <button id="empty">Empty page (EMPTY_PAGE)</button>
+    <button id="broken">Broken script (PREPARE_FAILED)</button>
+    <button id="notfound">Not found (HTTP_ERROR)</button>
+    <button id="invalid">Invalid option (INVALID_ARGUMENT)</button>
+    <button id="backdrop">Custom backdrop</button>
+    <button id="nooverlay">No overlay</button>
+    <pre id="log">Results appear here.</pre>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
