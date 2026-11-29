@@ -81,8 +81,8 @@ test('invalid options are reported with the same messages on both platforms', ()
   const javaMessages = all(java.settings, /"([^"\\]*must be[^"\\]*)"/g).map((message) =>
     message.startsWith(' must be') ? '<label>' + message : message,
   );
-  const swiftMessages = all(swift.settings, /"((?:\\\([^)]*\)|[^"\\])*must be(?:\\\([^)]*\)|[^"\\])*)"/g).map((message) =>
-    message.replace(/\\\([^)]*\)/g, '<label>'),
+  const swiftMessages = all(swift.settings, /"((?:\\\([^)]*\)|[^"\\])*must be(?:\\\([^)]*\)|[^"\\])*)"/g).map(
+    (message) => message.replace(/\\\([^)]*\)/g, '<label>'),
   );
   assert.ok(javaMessages.length >= 12, `found ${javaMessages.length} Java messages`);
   assert.deepEqual(sorted(swiftMessages), sorted(javaMessages));
@@ -149,30 +149,38 @@ test('the native copies of the prepare step are up to date', () => {
   assert.equal(readFileSync(targets.swift, 'utf8').replace(/\r\n/g, '\n'), renderSwift(source), 'run npm run embed');
 });
 
-test('the npm package ships the plugin and nothing from development', { skip: !existsSync(join(root, 'dist/esm/index.js')) && 'run npm run build first' }, () => {
-  const [pack] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: root, encoding: 'utf8' }));
-  const files = pack.files.map((file) => file.path.replace(/\\/g, '/'));
-  for (const required of [
-    'package.json',
-    'README.md',
-    'CapacitorHtmlPrint.podspec',
-    'Package.swift',
-    'android/build.gradle',
-    'android/src/main/AndroidManifest.xml',
-    javaDir + 'HtmlPrintPlugin.java',
-    javaDir + 'PreparePipeline.java',
-    swiftDir + 'HtmlPrintPlugin.swift',
-    swiftDir + 'PreparePipeline.swift',
-    'ios/Tests/HtmlPrintPluginTests/PrintSettingsTests.swift',
-    'dist/esm/index.js',
-    'dist/esm/index.d.ts',
-    'dist/esm/definitions.d.ts',
-    'dist/plugin.js',
-    'dist/plugin.cjs.js',
-  ]) {
-    assert.ok(files.includes(required), `ships ${required}`);
-  }
-  for (const file of files) {
-    assert.doesNotMatch(file, /^(pipeline|scripts|test|example-app|node_modules)\/|^android\/src\/test\//, `does not ship ${file}`);
-  }
-});
+test(
+  'the npm package ships the plugin and nothing from development',
+  { skip: !existsSync(join(root, 'dist/esm/index.js')) && 'run npm run build first' },
+  () => {
+    const [pack] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: root, encoding: 'utf8' }));
+    const files = pack.files.map((file) => file.path.replace(/\\/g, '/'));
+    for (const required of [
+      'package.json',
+      'README.md',
+      'CapacitorHtmlPrint.podspec',
+      'Package.swift',
+      'android/build.gradle',
+      'android/src/main/AndroidManifest.xml',
+      javaDir + 'HtmlPrintPlugin.java',
+      javaDir + 'PreparePipeline.java',
+      swiftDir + 'HtmlPrintPlugin.swift',
+      swiftDir + 'PreparePipeline.swift',
+      'ios/Tests/HtmlPrintPluginTests/PrintSettingsTests.swift',
+      'dist/esm/index.js',
+      'dist/esm/index.d.ts',
+      'dist/esm/definitions.d.ts',
+      'dist/plugin.js',
+      'dist/plugin.cjs.js',
+    ]) {
+      assert.ok(files.includes(required), `ships ${required}`);
+    }
+    for (const file of files) {
+      assert.doesNotMatch(
+        file,
+        /^(pipeline|scripts|test|example-app|node_modules)\/|^android\/src\/test\//,
+        `does not ship ${file}`,
+      );
+    }
+  },
+);

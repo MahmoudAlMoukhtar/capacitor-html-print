@@ -25,10 +25,13 @@ before(async () => {
   server = createServer((request, response) => {
     const url = new URL(request.url, 'http://localhost');
     if (url.pathname === '/image.png') {
-      setTimeout(() => {
-        response.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
-        response.end(PNG);
-      }, Number(url.searchParams.get('delay') ?? 0));
+      setTimeout(
+        () => {
+          response.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
+          response.end(PNG);
+        },
+        Number(url.searchParams.get('delay') ?? 0),
+      );
     } else if (url.pathname === '/page') {
       response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       response.end(url.searchParams.get('html') ?? '');
@@ -161,7 +164,11 @@ for (const engine of engines) {
     });
 
     test('counts SVG, canvas and images as something to print', async () => {
-      for (const html of ['<svg width="20" height="20"></svg>', '<canvas width="5" height="5"></canvas>', `<img src="${PNG_DATA_URI}">`]) {
+      for (const html of [
+        '<svg width="20" height="20"></svg>',
+        '<canvas width="5" height="5"></canvas>',
+        `<img src="${PNG_DATA_URI}">`,
+      ]) {
         const page = await open(browser, html);
         assert.equal((await prepare(page)).result.error, undefined, html);
       }
