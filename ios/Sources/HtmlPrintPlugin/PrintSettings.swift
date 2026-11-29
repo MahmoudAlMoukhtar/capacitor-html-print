@@ -191,6 +191,19 @@ struct PrintSettings {
         return path
     }
 
+    /// True when both URLs have the same scheme, host and port (default ports filled in). A PDF
+    /// download gets the call's headers only from the origin of `url`, so a redirect to another host
+    /// (such as a signed storage link) never receives an Authorization header.
+    static func sameOrigin(_ first: URL?, _ second: URL?) -> Bool {
+        guard let first = first, let second = second,
+              let scheme = first.scheme?.lowercased(), scheme == second.scheme?.lowercased(),
+              let host = first.host?.lowercased(), host == second.host?.lowercased() else {
+            return false
+        }
+        let defaultPort = scheme == "https" ? 443 : 80
+        return (first.port ?? defaultPort) == (second.port ?? defaultPort)
+    }
+
     private static func value(_ options: [String: Any], _ key: String) -> Any? {
         guard let value = options[key], !(value is NSNull) else {
             return nil

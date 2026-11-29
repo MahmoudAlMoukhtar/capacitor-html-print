@@ -32,6 +32,8 @@ public class HtmlPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate 
     private var printWebView: WKWebView?
     private var pendingCall: CAPPluginCall?
     private var settings: PrintSettings?
+    /// printUrl's address and headers; a PDF download gets the headers only from this origin.
+    private var requestUrl: URL?
     private var requestHeaders: [String: String] = [:]
     private var overlay: PrintOverlay?
     /// True from the call until the print sheet is asked for; the timeout applies only then.
@@ -53,7 +55,7 @@ public class HtmlPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate 
             reject(call, .invalidArgument, (error as? InvalidOptionError)?.message ?? "\(error)")
             return
         }
-        start(call, parsed, headers: [:]) { webView in
+        start(call, parsed, url: nil, headers: [:]) { webView in
             webView.loadHTMLString(html, baseURL: baseUrl)
         }
     }
@@ -71,14 +73,14 @@ public class HtmlPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate 
             reject(call, .invalidArgument, (error as? InvalidOptionError)?.message ?? "\(error)")
             return
         }
-        start(call, parsed, headers: headers) { webView in
+        start(call, parsed, url: url, headers: headers) { webView in
             webView.load(Self.request(url, headers: headers))
         }
     }
 
     /// Loads into a new offscreen web view; the print sheet opens once it is prepared, and the call
     /// settles when the sheet closes.
-    private func start(_ call: CAPPluginCall, _ parsed: PrintSettings, headers: [String: String],
+    private func start(_ call: CAPPluginCall, _ parsed: PrintSettings, url: URL?, headers: [String: String],
                        load: @escaping (WKWebView) -> Void) {
         DispatchQueue.main.async {
             if self.pendingCall != nil {
@@ -107,6 +109,7 @@ public class HtmlPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate 
             self.printWebView = webView
             self.pendingCall = call
             self.settings = parsed
+            self.requestUrl = url
             self.requestHeaders = headers
             self.loading = true
             self.prepared = false
@@ -250,12 +253,14 @@ public class HtmlPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate 
         }
     }
 
-    /// Downloads a PDF the URL served and prints it as it is. Sends the call's headers.
+    /// Downloads a PDF the URL served and prints it as it is. Sends the call's headers, but only to the
+    /// origin of `url`: after a redirect to another origin (a signed storage link, say) they stay behind.
     private func downloadPdf(from url: URL) {
         guard let call = pendingCall else {
             return
         }
-        URLSession.shared.dataTask(with: Self.request(url, headers: requestHeaders)) { data, response, error in
+        let headers = PrintSettings.sameOrigin(requestUrl, url) ? requestHeaders : [:]
+        URLSession.shared.dataTask(with: Self.request(url, headers: headers)) { data, response, error in
             DispatchQueue.main.async {
                 // The timeout may have ended this print, and another may have started since.
                 guard self.pendingCall === call, self.loading else {
@@ -354,6 +359,7 @@ public class HtmlPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate 
         }
         pendingCall = nil
         settings = nil
+        requestUrl = nil
         requestHeaders = [:]
         loading = false
         prepared = false

@@ -127,8 +127,9 @@ export interface PrintUrlOptions extends PrintOptions {
   url: string;
 
   /**
-   * HTTP headers sent with the request for `url` and with the download of a PDF it serves. The
-   * page's own sub-requests (images, scripts) do not carry them.
+   * HTTP headers sent with the request for `url`, and with the download of a PDF it serves when
+   * that download has the same origin (scheme, host and port) as `url`: after a redirect to another
+   * origin they are left out. The page's own sub-requests (images, scripts) do not carry them.
    */
   headers?: Record<string, string>;
 }

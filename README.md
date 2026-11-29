@@ -106,12 +106,12 @@ Both methods take these options.
 
 Method-specific options:
 
-| Method      | Option            | Description                                                                                              |
-| ----------- | ----------------- | -------------------------------------------------------------------------------------------------------- |
-| `printHtml` | `html` (required) | The HTML document.                                                                                       |
-| `printHtml` | `baseUrl`         | `http(s)` URL that relative links resolve against. Without it, use absolute URLs or data URIs.           |
-| `printUrl`  | `url` (required)  | `http(s)` URL of the page or PDF.                                                                        |
-| `printUrl`  | `headers`         | Headers for the request for `url` and for a PDF download. The page's own sub-requests do not carry them. |
+| Method      | Option            | Description                                                                                                                    |
+| ----------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `printHtml` | `html` (required) | The HTML document.                                                                                                             |
+| `printHtml` | `baseUrl`         | `http(s)` URL that relative links resolve against. Without it, use absolute URLs or data URIs.                                 |
+| `printUrl`  | `url` (required)  | `http(s)` URL of the page or PDF.                                                                                              |
+| `printUrl`  | `headers`         | Headers for the request for `url`, and for a PDF download from the same origin. The page's own sub-requests do not carry them. |
 
 An invalid option rejects with `INVALID_ARGUMENT` and a message naming it, such as
 `paper must be 'a4' or 'letter'`. `timeout` and `imageTimeout` above 2147483647 ms (about 24.8 days)
@@ -167,8 +167,10 @@ These come from the platforms and are not hidden by the plugin:
 - `prepareScript` runs inside the page with that page's privileges. Pass only scripts you wrote.
 - Only `http` and `https` URLs are accepted. The page may navigate to other web pages, but not
   open other apps or schemes.
-- Page loads share your app's web view cookies. PDF downloads send your `headers` but not those
-  cookies.
+- Page loads share your app's web view cookies. PDF downloads never carry those cookies, and
+  carry your `headers` only to the origin (scheme, host and port) of `url`: when the server
+  redirects to another origin, such as a signed storage link, the headers are left out. A PDF
+  link that works only once fails, because the PDF is downloaded again outside the web view.
 - Cleartext `http` is subject to your app's own policy (Android network security config, iOS
   App Transport Security).
 - `loader.image` must be a path inside your web assets; `..` and URLs are rejected.
@@ -284,10 +286,10 @@ Prints the web page at `url`. A URL that serves a PDF prints the PDF itself.
 
 #### PrintUrlOptions
 
-| Prop          | Type                                                            | Description                                                                                                                                             |
-| ------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`url`**     | <code>string</code>                                             | `http` or `https` URL of the page or PDF to print.                                                                                                      |
-| **`headers`** | <code><a href="#record">Record</a>&lt;string, string&gt;</code> | HTTP headers sent with the request for `url` and with the download of a PDF it serves. The page's own sub-requests (images, scripts) do not carry them. |
+| Prop          | Type                                                            | Description                                                                                                                                                                                                                                                                            |
+| ------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`url`**     | <code>string</code>                                             | `http` or `https` URL of the page or PDF to print.                                                                                                                                                                                                                                     |
+| **`headers`** | <code><a href="#record">Record</a>&lt;string, string&gt;</code> | HTTP headers sent with the request for `url`, and with the download of a PDF it serves when that download has the same origin (scheme, host and port) as `url`: after a redirect to another origin they are left out. The page's own sub-requests (images, scripts) do not carry them. |
 
 
 ### Type Aliases

@@ -231,6 +231,37 @@ final class PrintSettings {
         return path;
     }
 
+    /**
+     * True when both URLs have the same scheme, host and port (default ports filled in). A PDF
+     * download gets the call's headers only from the origin of `url`, so a redirect to another host
+     * (such as a signed storage link) never receives an Authorization header.
+     */
+    static boolean sameOrigin(@Nullable String first, @Nullable String second) {
+        if (first == null || second == null) {
+            return false;
+        }
+        try {
+            URI a = new URI(first);
+            URI b = new URI(second);
+            return (
+                a.getScheme() != null &&
+                a.getScheme().equalsIgnoreCase(b.getScheme()) &&
+                a.getHost() != null &&
+                a.getHost().equalsIgnoreCase(b.getHost()) &&
+                port(a) == port(b)
+            );
+        } catch (URISyntaxException e) {
+            return false;
+        }
+    }
+
+    private static int port(URI uri) {
+        if (uri.getPort() != -1) {
+            return uri.getPort();
+        }
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+    }
+
     @Nullable
     private static String httpUrl(@Nullable Object value) {
         if (!(value instanceof String)) {

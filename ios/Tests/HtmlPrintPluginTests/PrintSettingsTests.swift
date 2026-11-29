@@ -145,4 +145,16 @@ final class PrintSettingsTests: XCTestCase {
         XCTAssertEqual(settings.imageTimeoutMs, Int(Int32.max))
         XCTAssertEqual(try PrintSettings.parse(["timeout": 2_147_483_647]).timeoutMs, 2_147_483_647)
     }
+
+    func testSameOriginComparesSchemeHostAndPort() {
+        func origin(_ first: String, _ second: String) -> Bool {
+            PrintSettings.sameOrigin(URL(string: first), URL(string: second))
+        }
+        XCTAssertTrue(origin("https://api.example.com/a", "https://API.example.com:443/b.pdf?x=1"))
+        XCTAssertTrue(origin("http://example.com/a", "http://example.com:80/b"))
+        XCTAssertFalse(origin("https://api.example.com/a", "https://files.example.com/a.pdf"))
+        XCTAssertFalse(origin("https://example.com/a", "http://example.com/a"))
+        XCTAssertFalse(origin("https://example.com/a", "https://example.com:8443/a"))
+        XCTAssertFalse(PrintSettings.sameOrigin(nil, URL(string: "https://example.com/a")))
+    }
 }

@@ -175,4 +175,15 @@ public class PrintSettingsTest {
         assertEquals(Integer.MAX_VALUE, settings.imageTimeoutMs);
         assertEquals(2_147_483_647L, PrintSettings.parse(MapOptionSource.of("timeout", 2_147_483_647)).timeoutMs);
     }
+
+    @Test
+    public void sameOriginComparesSchemeHostAndPort() {
+        assertTrue(PrintSettings.sameOrigin("https://api.example.com/a", "https://API.example.com:443/b.pdf?x=1"));
+        assertTrue(PrintSettings.sameOrigin("http://example.com/a", "http://example.com:80/b"));
+        assertFalse(PrintSettings.sameOrigin("https://api.example.com/a", "https://files.example.com/a.pdf"));
+        assertFalse(PrintSettings.sameOrigin("https://example.com/a", "http://example.com/a"));
+        assertFalse(PrintSettings.sameOrigin("https://example.com/a", "https://example.com:8443/a"));
+        assertFalse(PrintSettings.sameOrigin(null, "https://example.com/a"));
+        assertFalse(PrintSettings.sameOrigin("https://example.com/a", "not a url"));
+    }
 }

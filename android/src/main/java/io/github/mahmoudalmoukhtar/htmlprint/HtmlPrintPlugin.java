@@ -90,6 +90,10 @@ public class HtmlPrintPlugin extends Plugin {
     @Nullable
     private PrintSettings settings;
 
+    /** printUrl's address and headers; a PDF download gets the headers only from this origin. */
+    @Nullable
+    private String requestUrl;
+
     private Map<String, String> requestHeaders = Collections.emptyMap();
 
     @Nullable
@@ -118,7 +122,9 @@ public class HtmlPrintPlugin extends Plugin {
             reject(call, ErrorCode.INVALID_ARGUMENT, e.getMessage());
             return;
         }
-        start(call, parsed, Collections.emptyMap(), (webView) -> webView.loadDataWithBaseURL(baseUrl, html, "text/html", "UTF-8", null));
+        start(call, parsed, null, Collections.emptyMap(), (webView) ->
+            webView.loadDataWithBaseURL(baseUrl, html, "text/html", "UTF-8", null)
+        );
     }
 
     @PluginMethod
@@ -135,11 +141,11 @@ public class HtmlPrintPlugin extends Plugin {
             reject(call, ErrorCode.INVALID_ARGUMENT, e.getMessage());
             return;
         }
-        start(call, parsed, headers, (webView) -> webView.loadUrl(url, headers));
+        start(call, parsed, url, headers, (webView) -> webView.loadUrl(url, headers));
     }
 
     /** Loads into a new offscreen WebView; the print dialog opens once it is prepared, and the call settles when it closes. */
-    private void start(PluginCall call, PrintSettings parsed, Map<String, String> headers, Loader loader) {
+    private void start(PluginCall call, PrintSettings parsed, @Nullable String url, Map<String, String> headers, Loader loader) {
         getBridge().executeOnMainThread(() -> {
             if (pendingCall != null) {
                 reject(call, ErrorCode.BUSY, "Another print is in progress");
@@ -155,6 +161,7 @@ public class HtmlPrintPlugin extends Plugin {
             int current = ++generation;
             pendingCall = call;
             settings = parsed;
+            requestUrl = url;
             requestHeaders = headers;
             phase = Phase.LOADING;
             dialogStarted = false;
@@ -354,7 +361,8 @@ public class HtmlPrintPlugin extends Plugin {
         }
         discardWebView();
         Context context = getContext().getApplicationContext();
-        Map<String, String> headers = requestHeaders;
+        // After a redirect to another origin (a signed storage link, say), the headers stay behind.
+        Map<String, String> headers = PrintSettings.sameOrigin(requestUrl, url) ? requestHeaders : Collections.emptyMap();
         new Thread(() -> {
             File file = null;
             String error = null;
@@ -556,6 +564,7 @@ public class HtmlPrintPlugin extends Plugin {
         }
         pendingCall = null;
         settings = null;
+        requestUrl = null;
         requestHeaders = Collections.emptyMap();
         phase = Phase.IDLE;
         generation++;
