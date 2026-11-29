@@ -330,6 +330,7 @@ public class HtmlPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate 
         controller.delegate = observer
         // The shared controller keeps the last print's content; only what configure sets may remain.
         controller.printingItem = nil
+        controller.printingItems = nil
         controller.printFormatter = nil
         controller.printPageRenderer = nil
         configure(controller)
@@ -381,8 +382,14 @@ public class HtmlPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate 
         prepared = false
         hideOverlay()
         discardWebView()
-        if let observer = sheetObserver, UIPrintInteractionController.shared.delegate === observer {
-            UIPrintInteractionController.shared.delegate = nil
+        let controller = UIPrintInteractionController.shared
+        if let observer = sheetObserver, controller.delegate === observer {
+            controller.delegate = nil
+            // Let go of this print's content (its web view or PDF) instead of keeping it alive in the
+            // shared controller until the next print.
+            controller.printFormatter = nil
+            controller.printingItem = nil
+            controller.printingItems = nil
         }
         sheetObserver = nil
         return call
