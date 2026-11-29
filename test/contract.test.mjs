@@ -77,6 +77,21 @@ test('both engines read every option the contract declares', () => {
   }
 });
 
+test('the README documents every option and error code', () => {
+  // docgen does not follow `extends`, so the shared options and the codes are documented by hand.
+  const readme = read('README.md');
+  const keys = ['PrintOptions', 'LoaderOptions', 'PrintHtmlOptions', 'PrintUrlOptions'].flatMap((name) =>
+    all(tsInterface(name), /^ {2}(\w+)\??:/gm),
+  );
+  for (const key of keys) {
+    // A table row naming the option, first or after the method name: | `key` | or | `printUrl` | `key` ...
+    assert.match(readme, new RegExp(`^\\|\\s*(\`\\w+\`\\s*\\|\\s*)?\`${key}\``, 'm'), `README documents option ${key}`);
+  }
+  for (const code of all(ts.slice(ts.indexOf('export type HtmlPrintErrorCode')), /'([A-Z_]+)'/g)) {
+    assert.match(readme, new RegExp(`^\\|\\s*\`${code}\`\\s*\\|`, 'm'), `README documents error ${code}`);
+  }
+});
+
 test('invalid options are reported with the same messages on both platforms', () => {
   const javaMessages = all(java.settings, /"([^"\\]*must be[^"\\]*)"/g).map((message) =>
     message.startsWith(' must be') ? '<label>' + message : message,
