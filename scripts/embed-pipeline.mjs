@@ -48,8 +48,8 @@ ${body}
 }
 
 export function renderSwift(source) {
-  if (source.includes('"""#')) {
-    throw new Error('pipeline/prepare.js may not contain """# (Swift raw string)');
+  if (source.includes('"""#') || source.includes('\\#')) {
+    throw new Error('pipeline/prepare.js may not contain """# or \\# (Swift raw string)');
   }
   return `// ${HEADER}
 // swiftlint:disable all
