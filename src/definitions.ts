@@ -36,8 +36,10 @@ export interface PrintOptions {
   paper?: 'a4' | 'letter';
 
   /**
-   * Longest wait, in milliseconds, from the call until the print dialog opens: loading, the
-   * prepare script, images and a PDF download all count. Past it the call rejects with `TIMEOUT`.
+   * Longest wait, in milliseconds, for the content to be ready to print: loading, the prepare
+   * script, images and a PDF download all count. Past it the call rejects with `TIMEOUT`. Opening
+   * the print dialog itself is not counted; a dialog that does not open rejects with
+   * `DIALOG_FAILED`.
    *
    * @default 30000
    */
@@ -147,7 +149,7 @@ export interface PrintResult {
  * - `UNAVAILABLE`: there is no app view to print from, or the app closed during the print.
  * - `LOAD_FAILED`: the page could not be loaded, or its web content process stopped.
  * - `HTTP_ERROR`: the page answered with an HTTP status of 400 or more.
- * - `TIMEOUT`: the print dialog did not open within `timeout`.
+ * - `TIMEOUT`: the content was not ready to print within `timeout`.
  * - `EMPTY_PAGE`: the page had nothing to print (see `rejectEmptyPage`).
  * - `UNSUPPORTED_CONTENT`: the URL served a file that is neither a web page nor a PDF.
  * - `PDF_FAILED`: the PDF could not be downloaded, or the download was not a PDF.

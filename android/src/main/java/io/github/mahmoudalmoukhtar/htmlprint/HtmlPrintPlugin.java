@@ -170,7 +170,7 @@ public class HtmlPrintPlugin extends Plugin {
             // The overlay blocks the whole app, so it must never outlive content that does not load.
             timers.postDelayed(() -> {
                 if (current == generation && phase == Phase.LOADING) {
-                    fail(ErrorCode.TIMEOUT, "The print dialog did not open within " + parsed.timeoutMs + " ms");
+                    fail(ErrorCode.TIMEOUT, "The content was not ready to print within " + parsed.timeoutMs + " ms");
                 }
             }, parsed.timeoutMs);
             loader.load(webView);

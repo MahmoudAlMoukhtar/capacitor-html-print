@@ -120,7 +120,7 @@ public class HtmlPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate 
                 guard let self = self, self.pendingCall === call, self.loading else {
                     return
                 }
-                self.fail(.timeout, "The print dialog did not open within \(parsed.timeoutMs) ms")
+                self.fail(.timeout, "The content was not ready to print within \(parsed.timeoutMs) ms")
             }
         }
     }

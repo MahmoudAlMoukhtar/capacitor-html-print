@@ -92,7 +92,7 @@ test('runtime failures are reported with the same messages on both platforms', (
   const messages = [
     'Another print is in progress',
     'There is no app view to print from',
-    'The print dialog did not open within ',
+    'The content was not ready to print within ',
     'The page could not be loaded: ',
     'The page answered HTTP ',
     "The page's web content process stopped",
