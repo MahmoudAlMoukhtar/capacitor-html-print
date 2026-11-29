@@ -1,15 +1,212 @@
 # capacitor-html-print
 
-Print HTML documents and web pages through the system print dialog, inside a Capacitor app
+Print HTML documents and web pages through the system print dialog, without leaving your
+Capacitor app.
+
+- `printHtml` prints an HTML string; `printUrl` prints a web page, or a PDF as it is.
+- The content is laid out in an offscreen web view, so the user stays in the app.
+- A prepare step runs in the page before it prints: your own script, a wait for images, and a
+  check that there is something to print.
+- One API, the same behavior and the same error codes on Android and iOS.
+
+## Platforms
+
+| Platform | Supported                                   | Engine                                                      |
+| -------- | ------------------------------------------- | ----------------------------------------------------------- |
+| Android  | 6.0 (API 23) and later                      | `WebView` print adapter, `PrintManager`                     |
+| iOS      | 14 and later                                | `WKWebView` print formatter, `UIPrintInteractionController` |
+| Web      | No: every call rejects with `UNIMPLEMENTED` |                                                             |
+
+Built for Capacitor 7. See [Verification status](#verification-status) for what has been tested where.
 
 ## Install
 
+The package is not published to npm yet. Install it from a local checkout:
+
 ```bash
-npm install capacitor-html-print
+npm install ../capacitor-html-print
 npx cap sync
 ```
 
-## API
+## Usage
+
+```ts
+import { HtmlPrint } from 'capacitor-html-print';
+
+// An HTML document
+const { completed } = await HtmlPrint.printHtml({
+  html: '<h1>Receipt</h1><p>Total: 12.50</p>',
+  jobName: 'Receipt 1001',
+  paper: 'a4',
+});
+
+// A web page, with a header the server needs
+await HtmlPrint.printUrl({
+  url: 'https://example.com/orders/1001/print',
+  headers: { Authorization: `Bearer ${token}` },
+});
+
+// Wait for content the page renders late, and handle failures by code
+try {
+  await HtmlPrint.printUrl({
+    url: 'https://example.com/report',
+    prepareScript: "await document.fonts.ready; document.querySelector('.toolbar')?.remove();",
+  });
+} catch (error) {
+  if (error.code === 'HTTP_ERROR' || error.code === 'LOAD_FAILED') {
+    // offer a retry
+  }
+}
+```
+
+`completed` is `true` when the user sent the job, and `false` when they closed the dialog
+without printing.
+
+## How a print works
+
+1. The content loads into an offscreen web view at A4 width (794 CSS px). A page's own calls to
+   `window.print()` are ignored.
+2. A URL that serves a PDF is downloaded instead (with your `headers`) and printed as it is. Any
+   other file rejects with `UNSUPPORTED_CONTENT`; an HTTP status of 400 or more rejects with
+   `HTTP_ERROR`.
+3. Once the page has loaded, the prepare step runs in it:
+   1. your `prepareScript`, awaited;
+   2. `http:` images rewritten to `https:`, if `upgradeInsecureImages` is set;
+   3. a wait of up to `imageTimeout` for every image to load and decode (broken images do not
+      hold it up);
+   4. the empty-page check (`rejectEmptyPage`).
+4. The system print dialog opens. While the content loads, an overlay covers the app and takes
+   every tap.
+
+The prepare step is one JavaScript function, [`pipeline/prepare.js`](pipeline/prepare.js),
+which both native engines embed verbatim.
+
+## Options
+
+Both methods take these options.
+
+| Option                  | Type                     | Default                      | Description                                                |
+| ----------------------- | ------------------------ | ---------------------------- | ---------------------------------------------------------- |
+| `jobName`               | `string`                 | the app's name               | Job name in the printer queue; file name of a saved PDF.   |
+| `paper`                 | `'a4' \| 'letter'`       | printer or region default    | Paper the dialog starts on. The user can change it.        |
+| `timeout`               | `number` (ms)            | `30000`                      | Longest wait for the content to be ready to print.         |
+| `loader`                | `LoaderOptions \| false` | spinner on a dimmed backdrop | Overlay while loading; `false` shows none.                 |
+| `prepareScript`         | `string`                 |                              | Body of an async function run in the page before printing. |
+| `upgradeInsecureImages` | `boolean`                | `false`                      | Rewrite `http:` image URLs to `https:`.                    |
+| `imageTimeout`          | `number` (ms)            | `10000`                      | Longest wait for images; `0` skips the wait.               |
+| `rejectEmptyPage`       | `boolean`                | `true`                       | Reject with `EMPTY_PAGE` instead of printing a blank page. |
+
+`LoaderOptions`:
+
+| Option          | Type     | Default       | Description                                                                             |
+| --------------- | -------- | ------------- | --------------------------------------------------------------------------------------- |
+| `image`         | `string` | spinner       | Image in your web assets, relative to the web root (`assets/loader.gif`). GIFs animate. |
+| `size`          | `number` | `96`          | Size of the image's longer side, in dp (Android) or points (iOS).                       |
+| `backdropColor` | `string` | `'#0000004D'` | `#RRGGBB` or `#RRGGBBAA`.                                                               |
+
+Method-specific options:
+
+| Method      | Option            | Description                                                                                              |
+| ----------- | ----------------- | -------------------------------------------------------------------------------------------------------- |
+| `printHtml` | `html` (required) | The HTML document.                                                                                       |
+| `printHtml` | `baseUrl`         | `http(s)` URL that relative links resolve against. Without it, use absolute URLs or data URIs.           |
+| `printUrl`  | `url` (required)  | `http(s)` URL of the page or PDF.                                                                        |
+| `printUrl`  | `headers`         | Headers for the request for `url` and for a PDF download. The page's own sub-requests do not carry them. |
+
+An invalid option rejects with `INVALID_ARGUMENT` and a message naming it, such as
+`paper must be 'a4' or 'letter'`.
+
+## Error codes
+
+| Code                  | When                                                                           |
+| --------------------- | ------------------------------------------------------------------------------ |
+| `BUSY`                | Another print is in progress. Only one runs at a time.                         |
+| `INVALID_ARGUMENT`    | An option is missing or invalid.                                               |
+| `UNAVAILABLE`         | There is no app view to print from, or the app closed during the print.        |
+| `LOAD_FAILED`         | The page could not be loaded, or its web content process stopped.              |
+| `HTTP_ERROR`          | The page answered with an HTTP status of 400 or more.                          |
+| `TIMEOUT`             | The content was not ready to print within `timeout`.                           |
+| `EMPTY_PAGE`          | The page had nothing to print (no text, images, SVG, canvas, video or embeds). |
+| `UNSUPPORTED_CONTENT` | The URL served a file that is neither a web page nor a PDF.                    |
+| `PDF_FAILED`          | The PDF could not be downloaded, or the download was not a PDF.                |
+| `PREPARE_FAILED`      | `prepareScript` threw or could not be parsed.                                  |
+| `DIALOG_FAILED`       | The system print dialog did not open, or (iOS) reported a print error.         |
+
+## Platform differences
+
+These come from the platforms and are not hidden by the plugin:
+
+- **Cancelling while loading.** On Android, pressing Back or leaving the app before the dialog
+  opens cancels the print (`completed: false`): Android cannot show the dialog over an app in
+  the background. iOS has no Back button, and leaving the app does not cancel.
+- **Page layout.** Android prints through Chromium, as Chrome would; iOS through WebKit, as
+  Safari would. Margins differ: Android uses the printer's margins (none for Save as PDF), iOS
+  its own default margins.
+- **`position: fixed`.** Chromium prints fixed elements against the page; WebKit against the web
+  view, so they can land on top of other content. Adjust them for print in `prepareScript`, for
+  example:
+
+  ```js
+  for (const element of document.querySelectorAll('body *')) {
+    if (getComputedStyle(element).position === 'fixed') element.style.position = 'static';
+  }
+  ```
+
+- **Long pages on iOS.** The web view grows to the page's height before printing, up to 30,000
+  points; content below that is not printed.
+- **HTTP 204.** Both platforms reject with `EMPTY_PAGE` (Android through the empty-page check,
+  iOS from the status). With `rejectEmptyPage: false`, Android prints a blank page; iOS may do
+  the same or fail with `LOAD_FAILED`, depending on WebKit.
+- **Animated loader.** GIFs animate on Android 9+ and on iOS. Android 8 and older show the first
+  frame.
+- **iPad.** The print sheet is a popover anchored at the middle of the app.
+
+## Security notes
+
+- `prepareScript` runs inside the page with that page's privileges. Pass only scripts you wrote.
+- Only `http` and `https` URLs are accepted. The page may navigate to other web pages, but not
+  open other apps or schemes.
+- Page loads share your app's web view cookies. PDF downloads send your `headers` but not those
+  cookies.
+- Cleartext `http` is subject to your app's own policy (Android network security config, iOS
+  App Transport Security).
+- `loader.image` must be a path inside your web assets; `..` and URLs are rejected.
+
+## Verification status
+
+| Check                                                                                                                                                        | Where                                                                  | Status                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | -------------------------------------- |
+| TypeScript build (strict), ESLint, Prettier                                                                                                                  | local + CI                                                             | passing                                |
+| Prepare step in real engines: 12 cases in Chromium and in WebKit                                                                                             | `npm test`                                                             | passing                                |
+| Contract between TypeScript, Java and Swift (names, codes, options, messages, defaults, package contents)                                                    | `npm test`                                                             | passing                                |
+| Android build and JVM unit tests (option rules, PDF signature)                                                                                               | `npm run verify:android`                                               | passing                                |
+| Android scenarios on an emulator (Android 14, API 34): every error path, `BUSY`, Back/leave-app cancel, the dialog for HTML, web pages and PDFs, Save as PDF | [`scripts/check-android-device.mjs`](scripts/check-android-device.mjs) | 22/22 passing                          |
+| iOS build and XCTest unit tests                                                                                                                              | CI on macOS                                                            | **not yet run**: written without a Mac |
+| Physical Android devices, physical iPhone and iPad, real printers                                                                                            |                                                                        | **not yet tested**                     |
+
+Do not rely on iOS until the macOS CI job and a device check have passed.
+
+## Development
+
+```bash
+npm install
+npm run build            # embeds the prepare step, generates the API docs, builds dist/
+npm test                 # prepare step in Chromium and WebKit, cross-platform contract
+npm run verify:android   # Android build and unit tests
+npm run verify:ios       # iOS build (macOS)
+```
+
+The tests launch Chromium and WebKit through `playwright-core`; install them once with
+`npx playwright-core install chromium webkit`. Locally, an installed Chrome or Edge is used when
+Playwright's Chromium is missing.
+
+To check a connected Android device or emulator, build and install [`example-app`](example-app),
+then run `node scripts/check-android-device.mjs`.
+
+Edit the prepare step in `pipeline/prepare.js` only; `npm run build` (or `npm run embed`) writes
+it into the native sources, and `npm test` fails when they are out of date.
+
+## API reference
 
 <docgen-index>
 
@@ -102,3 +299,7 @@ Construct a type with a set of properties K of type T
 <code>{ [P in K]: T; }</code>
 
 </docgen-api>
+
+## License
+
+No license has been chosen yet. Until one is added, all rights are reserved.

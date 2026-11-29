@@ -9,15 +9,15 @@ This guide provides instructions for contributing to this Capacitor plugin.
 1. Fork and clone the repo.
 1. Install the dependencies.
 
-    ```shell
-    npm install
-    ```
+   ```shell
+   npm install
+   ```
 
 1. Install SwiftLint if you're on macOS.
 
-    ```shell
-    brew install swiftlint
-    ```
+   ```shell
+   brew install swiftlint
+   ```
 
 ### Scripts
 
@@ -28,6 +28,21 @@ Build the plugin web assets and generate plugin API documentation using [`@capac
 It will compile the TypeScript code from `src/` into ESM JavaScript in `dist/esm/`. These files are used in apps with bundlers when your plugin is imported.
 
 Then, Rollup will bundle the code into a single file at `dist/plugin.js`. This file is used in apps without bundlers by including it as a script in `index.html`.
+
+It also writes the shared prepare step, `pipeline/prepare.js`, into `PreparePipeline.java` and
+`PreparePipeline.swift` (`npm run embed`). Edit the prepare step only in `pipeline/prepare.js`.
+
+#### `npm test`
+
+Runs the prepare step in Chromium and WebKit (install them once with
+`npx playwright-core install chromium webkit`), and checks that the TypeScript contract and both
+native engines agree on names, error codes, option keys, messages and defaults. Run
+`npm run build` first: one test checks the contents of the npm package.
+
+#### `node scripts/check-android-device.mjs`
+
+Runs the plugin's scenarios through the example app on a connected Android device or emulator.
+See the comment at the top of the script for what it needs.
 
 #### `npm run verify`
 
