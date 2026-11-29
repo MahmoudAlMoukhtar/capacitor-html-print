@@ -165,9 +165,16 @@ public class HtmlPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate 
                 self.discardWebView()
                 self.downloadPdf(from: url)
             }
-        } else if status == 204 && parsed.rejectEmptyPage {
-            // Android reaches the same result through the prepare step's empty-page check.
-            cancel { self.fail(.emptyPage, "The page has nothing to print") }
+        } else if status == 204 {
+            if parsed.rejectEmptyPage {
+                // Android reaches the same result through the prepare step's empty-page check.
+                cancel { self.fail(.emptyPage, "The page has nothing to print") }
+            } else {
+                // WebKit would stop on the empty response; print a blank page instead, as Android does.
+                // The cancelled navigation's failure (WebKit error 102) is ignored in loadFailed.
+                decisionHandler(.cancel)
+                DispatchQueue.main.async { webView.loadHTMLString("", baseURL: nil) }
+            }
         } else if !navigationResponse.canShowMIMEType {
             cancel { self.fail(.unsupportedContent, "The URL served a file that is neither a web page nor a PDF") }
         } else {
@@ -200,6 +207,15 @@ public class HtmlPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate 
 
     private func loadFailed(_ webView: WKWebView, _ error: Error) {
         guard webView === printWebView, loading else {
+            return
+        }
+        // A navigation replaced by another (a redirect by script, a meta refresh) is cancelled, not
+        // failed, and so is one this plugin cancels to load a blank page. The timeout still covers a
+        // page that never finishes.
+        let nsError = error as NSError
+        let replaced = nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled
+        let interruptedByPolicy = nsError.domain == "WebKitErrorDomain" && nsError.code == 102
+        if replaced || interruptedByPolicy {
             return
         }
         fail(.loadFailed, "The page could not be loaded: \(error.localizedDescription)")

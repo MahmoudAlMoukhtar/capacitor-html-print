@@ -155,9 +155,9 @@ These come from the platforms and are not hidden by the plugin:
 
 - **Long pages on iOS.** The web view grows to the page's height before printing, up to 30,000
   points; content below that is not printed.
-- **HTTP 204.** Both platforms reject with `EMPTY_PAGE` (Android through the empty-page check,
-  iOS from the status). With `rejectEmptyPage: false`, Android prints a blank page; iOS may do
-  the same or fail with `LOAD_FAILED`, depending on WebKit.
+- **HTTP 204.** Both platforms reject with `EMPTY_PAGE`, or print a blank page with
+  `rejectEmptyPage: false`. Android gets there through the empty-page check; iOS from the status,
+  loading an empty document in place of the response WebKit would stop on.
 - **Animated loader.** GIFs animate on Android 9+ and on iOS. Android 8 and older show the first
   frame.
 - **iPad.** The print sheet is a popover anchored at the middle of the app.
