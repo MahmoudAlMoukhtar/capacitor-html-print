@@ -2,6 +2,7 @@ package io.github.mahmoudalmoukhtar.htmlprint;
 
 import androidx.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import org.json.JSONObject;
 
@@ -26,8 +27,11 @@ final class JsonOptionSource implements OptionSource {
 
     @Override
     public Iterable<String> keys() {
+        // A plain loop: Iterator.forEachRemaining needs API 24, and the plugin supports API 23.
         List<String> keys = new ArrayList<>();
-        json.keys().forEachRemaining(keys::add);
+        for (Iterator<String> names = json.keys(); names.hasNext(); ) {
+            keys.add(names.next());
+        }
         return keys;
     }
 }
