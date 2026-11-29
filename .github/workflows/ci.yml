@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: TypeScript and prepare step
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run eslint
+      - run: npm run prettier -- --check
+      - run: npm run build
+      - name: Generated files are committed (API docs, embedded prepare step)
+        run: git diff --exit-code -- README.md android ios
+      - run: npx playwright-core install --with-deps chromium webkit
+      - run: npm test
+      - run: npm pack --dry-run
+
+  android:
+    name: Android build and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: ./gradlew build test
+        working-directory: android
+
+  ios:
+    name: iOS build and unit tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run swiftlint -- lint
+      - name: Build the Swift package for iOS
+        run: xcodebuild -scheme CapacitorHtmlPrint -destination generic/platform=iOS build
+      - name: Run the XCTest unit tests on a simulator
+        run: |
+          scheme=$(xcodebuild -list -json | python3 -c "import json, sys; s = json.load(sys.stdin)['workspace']['schemes']; print('CapacitorHtmlPrint-Package' if 'CapacitorHtmlPrint-Package' in s else 'CapacitorHtmlPrint')")
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json, sys; d = json.load(sys.stdin)['devices']; print(next(x['udid'] for k, v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          xcodebuild test -scheme "$scheme" -destination "id=$udid"
