@@ -177,17 +177,19 @@ These come from the platforms and are not hidden by the plugin:
 
 ## Verification status
 
-| Check                                                                                                                                                        | Where                                                                  | Status                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | -------------------------------------- |
-| TypeScript build (strict), ESLint, Prettier                                                                                                                  | local + CI                                                             | passing                                |
-| Prepare step in real engines: 12 cases in Chromium and in WebKit                                                                                             | `npm test`                                                             | passing                                |
-| Contract between TypeScript, Java and Swift (names, codes, options, messages, defaults, package contents)                                                    | `npm test`                                                             | passing                                |
-| Android build and JVM unit tests (option rules, PDF signature)                                                                                               | `npm run verify:android`                                               | passing                                |
-| Android scenarios on an emulator (Android 14, API 34): every error path, `BUSY`, Back/leave-app cancel, the dialog for HTML, web pages and PDFs, Save as PDF | [`scripts/check-android-device.mjs`](scripts/check-android-device.mjs) | 22/22 passing                          |
-| iOS build and XCTest unit tests                                                                                                                              | CI on macOS                                                            | **not yet run**: written without a Mac |
-| Physical Android devices, physical iPhone and iPad, real printers                                                                                            |                                                                        | **not yet tested**                     |
+| Check                                                                                                                                                        | Where                                                                  | Status             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ------------------ |
+| TypeScript build (strict), ESLint, Prettier                                                                                                                  | local + CI                                                             | passing            |
+| Prepare step in real engines: 12 cases in Chromium and in WebKit                                                                                             | `npm test`                                                             | passing            |
+| Contract between TypeScript, Java and Swift (names, codes, options, messages, defaults, package contents)                                                    | `npm test`                                                             | passing            |
+| Android build, lint and JVM unit tests (option rules, PDF signature)                                                                                         | `npm run verify:android`, local + CI                                   | passing            |
+| Android scenarios on an emulator (Android 14, API 34): every error path, `BUSY`, Back/leave-app cancel, the dialog for HTML, web pages and PDFs, Save as PDF | [`scripts/check-android-device.mjs`](scripts/check-android-device.mjs) | 22/22 passing      |
+| iOS build (Xcode 16.4) and XCTest unit tests of the option rules (16) on the iOS 18.5 simulator                                                              | CI on macOS                                                            | passing            |
+| iOS print flow (web view, prepare step, print sheet) on a simulator or device                                                                                |                                                                        | **not yet run**    |
+| Physical Android devices, physical iPhone and iPad, real printers                                                                                            |                                                                        | **not yet tested** |
 
-Do not rely on iOS until the macOS CI job and a device check have passed.
+On iOS only the build and the option rules are verified so far; do not rely on iOS printing until
+the print flow has run on a simulator and a device.
 
 ## Development
 

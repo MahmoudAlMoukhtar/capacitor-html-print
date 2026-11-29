@@ -11,4 +11,5 @@ First version.
   `headers` for `printUrl`.
 - Eleven error codes, the same on both platforms.
 - One in-page prepare step (`pipeline/prepare.js`) shared by both engines.
-- Not yet run on iOS: see the README's verification status.
+- iOS builds and passes its unit tests in CI, but the print flow has not yet run on an iOS
+  simulator or device: see the README's verification status.
