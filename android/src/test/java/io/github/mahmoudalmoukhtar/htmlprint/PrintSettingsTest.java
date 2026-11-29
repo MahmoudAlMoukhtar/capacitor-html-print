@@ -167,4 +167,12 @@ public class PrintSettingsTest {
         );
         assertThrows(PrintSettings.InvalidOptionException.class, () -> PrintSettings.headers(MapOptionSource.of("headers", "a=b")));
     }
+
+    @Test
+    public void hugeTimeoutsAreCappedInsteadOfOverflowing() throws Exception {
+        PrintSettings settings = PrintSettings.parse(MapOptionSource.of("timeout", 1e20, "imageTimeout", 5e12));
+        assertEquals(Integer.MAX_VALUE, settings.timeoutMs);
+        assertEquals(Integer.MAX_VALUE, settings.imageTimeoutMs);
+        assertEquals(2_147_483_647L, PrintSettings.parse(MapOptionSource.of("timeout", 2_147_483_647)).timeoutMs);
+    }
 }

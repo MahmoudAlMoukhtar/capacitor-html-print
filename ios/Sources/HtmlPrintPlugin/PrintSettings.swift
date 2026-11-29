@@ -23,6 +23,9 @@ struct PrintSettings {
 
     static let defaultTimeoutMs = 30_000
     static let defaultImageTimeoutMs = 10_000
+    /// Longer timeouts are capped here: JavaScript's setTimeout overflows above it, about 24.8 days.
+    /// Capping first also keeps Int(_:) from trapping on a huge value.
+    static let maxTimeoutMs = Int(Int32.max)
     static let defaultLoaderSize = 96.0
     /// #0000004D: black at 30%.
     static let defaultBackdropColor = Color(red: 0, green: 0, blue: 0, alpha: 0x4D / 255.0)
@@ -99,14 +102,14 @@ struct PrintSettings {
         return PrintSettings(
             jobName: jobName,
             paper: paper,
-            timeoutMs: timeout.map { Int($0.rounded()) } ?? defaultTimeoutMs,
+            timeoutMs: timeout.map { Int(min($0, Double(maxTimeoutMs)).rounded()) } ?? defaultTimeoutMs,
             showLoader: showLoader,
             loaderImage: loaderImage,
             loaderSize: loaderSize,
             backdropColor: backdropColor,
             prepareScript: prepareScript,
             upgradeInsecureImages: upgradeInsecureImages,
-            imageTimeoutMs: imageTimeout.map { Int($0.rounded()) } ?? defaultImageTimeoutMs,
+            imageTimeoutMs: imageTimeout.map { Int(min($0, Double(maxTimeoutMs)).rounded()) } ?? defaultImageTimeoutMs,
             rejectEmptyPage: rejectEmptyPage
         )
     }

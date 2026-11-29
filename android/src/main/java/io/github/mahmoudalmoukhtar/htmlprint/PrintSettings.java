@@ -21,6 +21,8 @@ final class PrintSettings {
 
     static final long DEFAULT_TIMEOUT_MS = 30_000;
     static final long DEFAULT_IMAGE_TIMEOUT_MS = 10_000;
+    /** Longer timeouts are capped here: JavaScript's setTimeout overflows above it, about 24.8 days. */
+    static final long MAX_TIMEOUT_MS = Integer.MAX_VALUE;
     static final int DEFAULT_LOADER_SIZE = 96;
     /** #0000004D: black at 30%. */
     static final int DEFAULT_BACKDROP_COLOR = 0x4D000000;
@@ -136,14 +138,14 @@ final class PrintSettings {
         return new PrintSettings(
             jobName,
             paper,
-            timeout == null ? DEFAULT_TIMEOUT_MS : Math.round(timeout),
+            timeout == null ? DEFAULT_TIMEOUT_MS : Math.min(Math.round(timeout), MAX_TIMEOUT_MS),
             showLoader,
             loaderImage,
             loaderSize,
             backdropColor,
             string(options, "prepareScript"),
             bool(options, "upgradeInsecureImages", false),
-            imageTimeout == null ? DEFAULT_IMAGE_TIMEOUT_MS : Math.round(imageTimeout),
+            imageTimeout == null ? DEFAULT_IMAGE_TIMEOUT_MS : Math.min(Math.round(imageTimeout), MAX_TIMEOUT_MS),
             bool(options, "rejectEmptyPage", true)
         );
     }

@@ -114,7 +114,8 @@ Method-specific options:
 | `printUrl`  | `headers`         | Headers for the request for `url` and for a PDF download. The page's own sub-requests do not carry them. |
 
 An invalid option rejects with `INVALID_ARGUMENT` and a message naming it, such as
-`paper must be 'a4' or 'letter'`.
+`paper must be 'a4' or 'letter'`. `timeout` and `imageTimeout` above 2147483647 ms (about 24.8 days)
+are capped there.
 
 ## Error codes
 

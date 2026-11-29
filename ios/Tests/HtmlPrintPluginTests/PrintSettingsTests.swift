@@ -138,4 +138,11 @@ final class PrintSettingsTests: XCTestCase {
         XCTAssertThrowsError(try PrintSettings.headers(["headers": ["X-Count": 3] as [String: Any]]))
         XCTAssertThrowsError(try PrintSettings.headers(["headers": "a=b"]))
     }
+
+    func testHugeTimeoutsAreCappedInsteadOfOverflowing() throws {
+        let settings = try PrintSettings.parse(["timeout": 1e20, "imageTimeout": 5e12])
+        XCTAssertEqual(settings.timeoutMs, Int(Int32.max))
+        XCTAssertEqual(settings.imageTimeoutMs, Int(Int32.max))
+        XCTAssertEqual(try PrintSettings.parse(["timeout": 2_147_483_647]).timeoutMs, 2_147_483_647)
+    }
 }
