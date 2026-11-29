@@ -25,6 +25,7 @@ public class HtmlPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate 
     private static let networkTimeout: TimeInterval = 20
     /// One more moment for WebKit to lay out and draw what the prepare step changed.
     private static let layoutSettle: TimeInterval = 0.3
+    private static let pollInterval: TimeInterval = 0.15
     private static let a4 = CGSize(width: 595.28, height: 841.89)
     private static let letter = CGSize(width: 612, height: 792)
 
@@ -223,49 +224,76 @@ public class HtmlPrintPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDelegate 
 
     // MARK: - Prepare and print
 
-    /// Runs the shared prepare step in the page's own content world, as Android does. Its state
-    /// lives under a random key. The app's script is defined in its own evaluation, so a script
-    /// that does not parse leaves it undefined and the step reports PREPARE_FAILED.
+    /// Runs the shared prepare step in the page, the same way Android does: its state lives under a
+    /// random key, the app's script is defined in its own evaluation (so a script that does not parse
+    /// leaves it undefined and the step reports PREPARE_FAILED), and the result is read back.
+    ///
+    /// Only the Objective-C evaluateJavaScript is used, never the Swift-only callAsyncJavaScript:
+    /// that one lives in WebKit's Swift overlay (libswiftWebKit), which the iOS 18.4/18.5
+    /// simulators fail to load (WebKit bug 293831), taking down any app that links it.
     private func prepare(_ webView: WKWebView, _ parsed: PrintSettings) {
         let key = "__htmlPrint" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
         let state = "window[\"\(key)\"]"
-        webView.evaluateJavaScript("\(state) = { done: false };", completionHandler: nil)
-        if let script = parsed.prepareScript {
-            webView.evaluateJavaScript("\(state).script = async function () {\n\(script)\n};", completionHandler: nil)
-        }
         let options: [String: Any] = [
             "upgradeInsecureImages": parsed.upgradeInsecureImages,
             "imageTimeout": parsed.imageTimeoutMs,
             "rejectEmptyPage": parsed.rejectEmptyPage
         ]
-        let body = "const state = window[key];\nreturn await (\(PreparePipeline.source))(options, state && state.script, hasScript);"
-        let arguments: [String: Any] = ["key": key, "options": options, "hasScript": parsed.prepareScript != nil]
-        webView.callAsyncJavaScript(body, arguments: arguments, in: nil, in: .page) { [weak self] result in
+        let optionsJson = (try? JSONSerialization.data(withJSONObject: options))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        let hasScript = parsed.prepareScript != nil
+
+        webView.evaluateJavaScript("\(state) = { done: false };", completionHandler: nil)
+        if let script = parsed.prepareScript {
+            webView.evaluateJavaScript("\(state).script = async function () {\n\(script)\n};", completionHandler: nil)
+        }
+        let run = """
+            (function () {
+              var state = \(state);
+              (\(PreparePipeline.source))(\(optionsJson), state.script, \(hasScript)).then(
+                function (result) { state.result = result; state.done = true; },
+                function (error) { state.result = { error: 'PREPARE_FAILED', message: String(error) }; state.done = true; });
+            })();
+            """
+        webView.evaluateJavaScript(run, completionHandler: nil)
+        poll(webView, state)
+    }
+
+    /// evaluateJavaScript cannot wait for a promise, so the prepare step's result is read back until
+    /// it is there. A page that never finishes is ended by the timeout.
+    private func poll(_ webView: WKWebView, _ state: String) {
+        guard webView === printWebView, loading else {
+            return
+        }
+        let read = "(function () { var s = \(state); return s && s.done ? s.result : null; })();"
+        webView.evaluateJavaScript(read) { [weak self] value, _ in
             guard let self = self, webView === self.printWebView, self.loading else {
                 return
             }
-            switch result {
-            case .failure(let error):
-                self.fail(.prepareFailed, "The page could not be prepared for print: \(error.localizedDescription)")
-            case .success(let value):
-                let report = value as? [String: Any] ?? [:]
-                if let error = report["error"] as? String {
-                    let code: ErrorCode = error == ErrorCode.emptyPage.rawValue ? .emptyPage : .prepareFailed
-                    self.fail(code, report["message"] as? String ?? "The page could not be prepared for print")
-                    return
-                }
-                // On a device, content far below the view's height printed blank or cut off, so the
-                // view is made as tall as the page before the sheet draws it.
-                if let height = (report["height"] as? NSNumber).map({ CGFloat($0.doubleValue) }), height > webView.frame.height {
-                    webView.frame.size.height = min(height, Self.maxLayoutHeight)
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + Self.layoutSettle) {
-                    guard webView === self.printWebView, self.loading else {
-                        return
-                    }
-                    self.present { $0.printFormatter = webView.viewPrintFormatter() }
-                }
+            guard let report = value as? [String: Any] else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.pollInterval) { self.poll(webView, state) }
+                return
             }
+            self.onPrepared(webView, report)
+        }
+    }
+
+    private func onPrepared(_ webView: WKWebView, _ report: [String: Any]) {
+        if let error = report["error"] as? String {
+            let code: ErrorCode = error == ErrorCode.emptyPage.rawValue ? .emptyPage : .prepareFailed
+            fail(code, report["message"] as? String ?? "The page could not be prepared for print")
+            return
+        }
+        // On a device, content far below the view's height printed blank or cut off, so the view is
+        // made as tall as the page before the sheet draws it.
+        if let height = (report["height"] as? NSNumber).map({ CGFloat($0.doubleValue) }), height > webView.frame.height {
+            webView.frame.size.height = min(height, Self.maxLayoutHeight)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.layoutSettle) {
+            guard webView === self.printWebView, self.loading else {
+                return
+            }
+            self.present { $0.printFormatter = webView.viewPrintFormatter() }
         }
     }
 
