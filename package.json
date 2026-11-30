@@ -16,7 +16,7 @@
     "CapacitorHtmlPrint.podspec"
   ],
   "author": "Mahmoud Al Moukhtar",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/MahmoudAlMoukhtar/capacitor-html-print.git"

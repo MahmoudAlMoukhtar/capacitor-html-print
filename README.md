@@ -307,4 +307,4 @@ Construct a type with a set of properties K of type T
 
 ## License
 
-No license has been chosen yet. Until one is added, all rights are reserved.
+[MIT](LICENSE) © 2026 Mahmoud Al Moukhtar

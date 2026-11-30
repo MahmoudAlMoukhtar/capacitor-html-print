@@ -173,6 +173,7 @@ test(
     for (const required of [
       'package.json',
       'README.md',
+      'LICENSE',
       'CapacitorHtmlPrint.podspec',
       'Package.swift',
       'android/build.gradle',
